@@ -200,7 +200,7 @@ Each one covers summary, timeline, evidence, root cause, scope, containment, rec
 
 ## Licences and credits
 
-- **Code:** no licence has been chosen yet, so normal copyright applies. You can read it and run it to try it out.
+- **Code:** [MIT License](LICENSE). You can use, change and share it if you keep the licence text.
 - **Typeface:** Atkinson Hyperlegible Next and Mono, [SIL Open Font License](hosttrace/assets/FONT-LICENSE.txt).
 - **Technique names:** [MITRE ATT&CK](https://attack.mitre.org/).
 - **AI assistance:** the code, lab, tests and texts were built with an AI assistant.

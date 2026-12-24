@@ -1,0 +1,8 @@
+[
+  {"id": "guessing", "what": "Password guessing from the attacker's address", "techniques": ["T1110"], "contains": ["{ATTACKER_IP}"]},
+  {"id": "guessed-login", "what": "Successful login as deploy from the address that was guessing", "techniques": ["T1078", "T1110"], "contains": ["{ATTACKER_IP}", "deploy", "Accepted password"]},
+  {"id": "key-deploy", "what": "New SSH key for deploy", "techniques": ["T1098.004"], "contains": ["/home/deploy/.ssh/authorized_keys", "support@localhost"]},
+  {"id": "key-root", "what": "New SSH key for root", "techniques": ["T1098.004"], "contains": ["/root/.ssh/authorized_keys", "support@localhost"]},
+  {"id": "return-visit", "what": "Root login from a second, never-seen address", "techniques": ["T1078", "T1021.004"], "contains": ["{ATTACKER_IP2}", "root"]},
+  {"id": "deleted-program", "what": "Program running from a deleted file in a temporary folder", "techniques": ["T1070.004", "T1036", "T1564.001"], "contains": ["/var/tmp/.cache/kworkerd"]}
+]

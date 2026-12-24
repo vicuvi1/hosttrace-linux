@@ -1,0 +1,10 @@
+{
+  "id": "01-ssh-bruteforce",
+  "slot": 1,
+  "title": "SSH password guessing, then a new key",
+  "platform": "container",
+  "image": "target",
+  "hostname": "app01",
+  "timezone": "UTC",
+  "summary": "An attacker guesses a weak password over SSH, plants their own key for the account and for root, comes back from a second address and leaves a program running after deleting its file."
+}

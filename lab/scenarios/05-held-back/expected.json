@@ -1,0 +1,10 @@
+[
+  {"id": "login", "what": "Contractor's key used from an address never seen before", "techniques": ["T1078", "T1021.004"], "contains": ["lena", "{ATTACKER_IP}"], "truth": "login as lena"},
+  {"id": "second-login", "what": "Root login from a second new address", "techniques": ["T1078", "T1021.004"], "contains": ["root", "{ATTACKER_IP2}"], "truth": "login as root"},
+  {"id": "sshd", "what": "SSH told to look for keys in another folder", "techniques": ["T1098.004", "T1556"], "contains": ["60-keys.conf"]},
+  {"id": "key", "what": "The second key itself, outside any home folder", "techniques": ["T1098.004"], "contains": ["/etc/ssh/keys.d/root"]},
+  {"id": "apt-hook", "what": "Program started by every package update", "techniques": ["T1546"], "contains": ["95cache-refresh"]},
+  {"id": "wrapper", "what": "Fake sudo placed ahead of the real one", "techniques": ["T1574.007", "T1546.004"], "contains": ["/home/lena/.bashrc"]},
+  {"id": "games", "what": "System account given a shell and a password", "techniques": ["T1098"], "contains": ["games"]},
+  {"id": "loot", "what": "Website packed into a hidden archive", "techniques": ["T1560.001", "T1074.001"], "contains": ["/var/tmp/.fonts.tgz"]}
+]

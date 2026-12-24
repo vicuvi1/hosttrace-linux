@@ -1,0 +1,11 @@
+{
+  "id": "05-held-back",
+  "slot": 5,
+  "title": "Held-back test: a contractor's stolen key",
+  "platform": "container",
+  "image": "web",
+  "hostname": "crm01",
+  "timezone": "Asia/Kolkata",
+  "held_back": true,
+  "summary": "An intruder logs in with a contractor's existing key, so nobody guesses anything. They leave a second key in a place SSH does not normally look, a hook in the package manager, a sudo wrapper in the contractor's home and a password on an account that should have none. Then they pack up the website and take it. Written after the detection rules were frozen and tested once."
+}

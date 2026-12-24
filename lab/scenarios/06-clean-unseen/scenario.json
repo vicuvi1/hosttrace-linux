@@ -1,0 +1,11 @@
+{
+  "id": "06-clean-unseen",
+  "slot": 7,
+  "title": "Second control: a clean server the rules had never seen",
+  "platform": "vm",
+  "hostname": "api01",
+  "timezone": "America/Sao_Paulo",
+  "control": true,
+  "held_back": true,
+  "summary": "No attack. An administrator installs a small service with its own account, a timer and a configuration change, replaces an SSH key, and a colleague logs in for the first time. Written after the detection rules were frozen and tested once."
+}

@@ -13,6 +13,7 @@ import argparse
 import json
 import re
 import sys
+import tarfile
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from hosttrace.analyse import analyse  # noqa: E402
 from hosttrace.cli import match_expected, to_json  # noqa: E402
 from hosttrace.report import render  # noqa: E402
 
+# Lab passwords and the database password on the lab website. None may reach an archive.
+BAIT = [b"deploy123", b"Lab-Only-Long-Passphrase", b"Never-Collect-This-Value", b"PRIVATE KEY-----"]
 CLOCK_TOLERANCE = 15  # seconds between what the script did and what the report says
 
 
@@ -33,6 +36,11 @@ def clock_error(truth: list[str], wanted: str, finding: dict) -> float | None:
         return None
     real = datetime.fromisoformat(line.split("\t")[0].replace("Z", "+00:00"))
     return abs((datetime.fromisoformat(finding["time_utc"] + "+00:00") - real).total_seconds())
+
+
+def here_first(name: str) -> dict | None:
+    f = ROOT / "lab/scenarios" / name / "first_run.json"
+    return json.loads(f.read_text()) if f.exists() else None
 
 
 def evaluate(name: str, out: Path) -> dict:
@@ -57,12 +65,24 @@ def evaluate(name: str, out: Path) -> dict:
             if row["clock_error_seconds"] is None or row["clock_error_seconds"] > CLOCK_TOLERANCE:
                 problems.append(f"wrong time for {x['what']}: off by {row['clock_error_seconds']} s")
         rows.append(row)
-    if sc.get("control") and data["alerts"] > sc["max_alerts"]:
-        problems.append(f"{data['alerts']} alerts on a clean server, limit {sc['max_alerts']}")
+    if sc.get("control") and data["alerts"] > sc.get("max_alerts", 0):
+        problems.append(f"{data['alerts']} alerts on a clean server, limit {sc.get('max_alerts', 0)}")
     if data["verdict"] == "likely" and sc.get("control"):
         problems.append("the clean server was called compromised")
     if any(w.startswith("Integrity") for w in data["warnings"]):
         problems.append("an archive does not match its manifest")
+    for archive in ("clean.tar.gz", "suspect.tar.gz"):
+        with tarfile.open(here / archive) as tar:
+            leaked = {b.decode() for m in tar if m.isfile() for b in BAIT if b in tar.extractfile(m).read()}
+        if leaked:
+            problems.append(f"secret in {archive}: {', '.join(sorted(leaked))}")
+    if sc.get("held_back"):
+        # Its first result is published as it was. Misses and extra alerts are the result, not a broken build.
+        # Only what the first run did find (first_run.json) has to stay found.
+        first = here_first(name)
+        kept = set(first["found"]) if first else set()
+        problems = [p for p in problems if not p.startswith(("missed", "wrong time")) and "clean server" not in p]
+        problems += [f"found in the first run, now missed: {x['what']}" for x in rows if x["id"] in kept and not x["found"]]
     return {"scenario": name, "title": sc["title"], "platform": sc["platform"], "control": bool(sc.get("control")), "held_back": bool(sc.get("held_back")), "verdict": data["verdict"],
             "expected": len(rows), "found": sum(x["found"] for x in rows), "alerts": data["alerts"], "findings": len(data["findings"]),
             "alert_titles": [f"{f['severity']}: {f['title']}" for f in data["findings"] if f["alert"]], "checks": rows, "problems": problems}
@@ -81,6 +101,12 @@ def main() -> int:
     print(f"{'scenario':<24}{'platform':<11}{'found':<9}{'alerts':<8}verdict")
     for r in results:
         print(f"{r['scenario']:<24}{r['platform']:<11}{str(r['found']) + '/' + str(r['expected']) if r['expected'] else '-':<9}{r['alerts']:<8}{r['verdict']}")
+        if r["held_back"] or r["control"]:
+            for t in r["alert_titles"]:
+                print(f"    alert  {t}")
+        for x in r["checks"]:
+            if r["held_back"] and not x["found"]:
+                print(f"    held-back scenario, not found: {x['what']}")
         for x in r["problems"]:
             print(f"    FAIL  {x}")
     for n in missing:

@@ -67,17 +67,17 @@ async function stills(browser, suffix, width, size, theme) {
   }
 }
 
-/* The main flow: type the command, open the report, open a finding, search the timeline. */
+/* The main flow: run the command, open the report, open a finding, search the timeline. */
 async function demo(browser, suffix, width, size, theme) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hosttrace-')), height = width > 600 ? 560 : 640, frames = [];
   const shot = async (page, seconds) => { const f = path.join(dir, `${frames.length}.png`); await page.screenshot({ path: f }); frames.push([f, seconds]); };
   const t = await terminal(browser, width, size, theme, height);
   const log = record(t.cols, t.rows, ['cd evidence/01-ssh-bruteforce', 'export PYTHONPATH=../..', 'clear', 'python3 -m hosttrace analyse suspect.tar.gz --clean clean.tar.gz -o /tmp/app01']);
-  let begun = false, pending = 0;
+  const firstOutput = log.findIndex(e => e[1].includes('evidence points'));   // before this, the command is complete
   for (let i = 0; i < log.length; i++) {
     await t.write(log[i][1]);
-    if (!begun) { begun = log[i][1].includes('\x1b[2J') || log[i][1].includes('\x1b[H'); if (begun) await shot(t.page, 0.6); continue; }
-    if (++pending % 3 === 0 || i === log.length - 1) await shot(t.page, i === log.length - 1 ? 3 : 0.09);
+    if (i === firstOutput - 1) await shot(t.page, 1.2);
+    if (i === log.length - 1) await shot(t.page, 3.5);
   }
   await t.page.close();
   const p = await open(browser, 'file:///tmp/app01/report.html', width, theme, height);

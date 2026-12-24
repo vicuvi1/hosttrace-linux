@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["README.md", "docs/EXAMPLES.md"]
-BLOCK = re.compile(r"```console\n\$ (.*)\n((?:.*\n)*?)```")
+BLOCK = re.compile(r"```console\n\$ ((?:.*\\\n)*.*)\n((?:.*\n)*?)```")
 
 
 def run(cmd: str) -> str:

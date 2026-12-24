@@ -18,7 +18,8 @@ The attacks are simulations with harmless stand-ins, but the output below is rea
 **Compare the server with its clean snapshot:**
 
 ```console
-$ python3 -m hosttrace analyse evidence/02-web-shell/suspect.tar.gz --clean evidence/02-web-shell/clean.tar.gz -o out/web01
+$ python3 -m hosttrace analyse evidence/02-web-shell/suspect.tar.gz \
+    --clean evidence/02-web-shell/clean.tar.gz -o out/web01
 Yes. The evidence points to a compromise.
   Way in: The website. A web request from 203.0.113.42 created
           /var/www/html/uploads/avatar.php at 2026-12-24 13:08:13 UTC (F01).
@@ -60,7 +61,8 @@ The visitor asks who they are (`id`), looks around, and then copies the file tim
 **Compare:**
 
 ```console
-$ python3 -m hosttrace analyse evidence/04-systemd-service/suspect.tar.gz --clean evidence/04-systemd-service/clean.tar.gz -o out/ops01
+$ python3 -m hosttrace analyse evidence/04-systemd-service/suspect.tar.gz \
+    --clean evidence/04-systemd-service/clean.tar.gz -o out/ops01
 Yes. The evidence points to a compromise.
   Way in: A valid login. 203.0.113.74 logged in as deploy at 2026-12-24 13:28:28 UTC with
           the correct password, without guessing it here first (F01).
@@ -104,7 +106,8 @@ The first line is the journal, the second is the login record `wtmp`, and the th
 **Compare:**
 
 ```console
-$ python3 -m hosttrace analyse evidence/05-held-back/suspect.tar.gz --clean evidence/05-held-back/clean.tar.gz -o out/crm01
+$ python3 -m hosttrace analyse evidence/05-held-back/suspect.tar.gz \
+    --clean evidence/05-held-back/clean.tar.gz -o out/crm01
 Yes. The evidence points to a compromise.
   Way in: A valid login. 203.0.113.90 logged in as lena at 2026-12-24 13:38:21 UTC with a
           key that was already allowed. Either someone else has that key, or its owner used
@@ -126,7 +129,8 @@ Report: out/crm01/report.html
 The verdict is right. Now compare it with the list of what the attacker really did:
 
 ```console
-$ python3 -m hosttrace check out/crm01/findings.json lab/scenarios/05-held-back/expected.json --vars evidence/05-held-back/vars.json
+$ python3 -m hosttrace check out/crm01/findings.json lab/scenarios/05-held-back/expected.json \
+    --vars evidence/05-held-back/vars.json
 found   Contractor's key used from an address never seen before  → F01 First login as lena from 203.0.113.90
 found   Root login from a second new address  → F06 First login as root from 203.0.113.91
 found   SSH told to look for keys in another folder  → F04 SSH server settings changed in /etc/ssh/sshd_config.d/60-keys.conf
@@ -157,7 +161,8 @@ MISSED  Website packed into a hidden archive
 **Compare:**
 
 ```console
-$ python3 -m hosttrace analyse evidence/06-clean-unseen/suspect.tar.gz --clean evidence/06-clean-unseen/clean.tar.gz -o out/api01
+$ python3 -m hosttrace analyse evidence/06-clean-unseen/suspect.tar.gz \
+    --clean evidence/06-clean-unseen/clean.tar.gz -o out/api01
 Not clear. Some traces need a person to explain them.
   Way in: A valid login. 192.0.2.123 logged in as joao at 2026-12-24 13:47:34 UTC with the
           correct password, without guessing it here first (F01).

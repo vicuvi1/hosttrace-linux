@@ -1,0 +1,3 @@
+# Reports are made by the tool, so GitHub should not count them as source code.
+reports/**/*.html linguist-generated
+reports/**/*.csv linguist-generated

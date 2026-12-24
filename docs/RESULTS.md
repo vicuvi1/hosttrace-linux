@@ -52,17 +52,18 @@ The verdict was "Not clear", not "compromised", but it raised 4 alerts, twice as
 | Alert | What really happened |
 |---|---|
 | High: First login as joao from a new address | A colleague's first day on this server |
-| High: Suspicious commands by joao | The colleague wrote a small script in `~/bin` that calls `curl` |
+| High: Suspicious commands by joao | The colleague tested the new status page with `curl http://127.0.0.1:8080`. The rule against downloads from bare IP addresses does not know that this is the server itself |
 | Medium: New listening port 8080/tcp | The administrator installed a service |
 | Medium: New SSH key can log in as ana | The administrator replaced their own key |
 
-Two of these are rated high, which is too strong. The second follows from the first: once a login counts as unknown, everything in that session weighs more. In practice, someone would have to ask joao and ana.
+Two of these are rated high, which is too strong. They push each other up: the unknown address makes the command look worse, and the command makes the login look worse. In practice, someone would have to ask joao and ana.
 
 ### What I would change next
 
 1. Read package manager hooks, and other places that start programs, such as `udev` rules.
 2. Raise a `PATH` change when a program in the new folder has the same name as a system command.
-3. Rate a first login from the office network lower than one from the internet.
+3. Ignore requests to the server itself in the rule about bare IP addresses.
+4. Rate a first login from the office network lower than one from the internet.
 
 These are not done yet. Once they are, this test can no longer count as held back, and a new one is needed.
 

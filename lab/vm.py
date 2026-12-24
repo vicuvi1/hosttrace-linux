@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -39,6 +40,9 @@ write_files:
   - path: /etc/hosttrace-lab
     content: "throwaway hosttrace lab machine\\n"
 """
+
+
+DOWNLOAD = threading.Lock()  # scenarios run in parallel, but share one download
 
 
 def fetch_image() -> Path:
@@ -121,7 +125,8 @@ class VmLab:
 
     # ---- the steps run.py calls ----------------------------------------------
     def up(self):
-        image, debs = fetch_image(), fetch_debs()
+        with DOWNLOAD:
+            image, debs = fetch_image(), fetch_debs()
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-b", str(image), "-F", "qcow2", str(self.tmp / "disk.qcow2"), "12G"], check=True)
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "labctl", "-f", str(self.tmp / "key")], check=True)
         seed = self.tmp / "seed"

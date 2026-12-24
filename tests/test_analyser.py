@@ -172,6 +172,14 @@ class Rules(unittest.TestCase):
         r = analyse(archive(files), None)
         self.assertEqual((r.verdict, len(self.rules(r, "PERSIST-01"))), ("review", 5))
 
+    def test_known_addresses_are_not_on_the_block_list(self):
+        from hosttrace.analyse import actions
+        from hosttrace.model import Finding
+        f = [Finding("X", "t", [], "high", "high", [], [], "", "", actor=ip) for ip in ("203.0.113.9", "192.0.2.1")]
+        contain = dict(actions(f, {"192.0.2.1"}))["Contain"]
+        self.assertTrue(any(x.startswith("Block") and "203.0.113.9" in x and "192.0.2.1" not in x for x in contain))
+        self.assertTrue(any(x.startswith("Do not block") and "192.0.2.1" in x for x in contain))
+
     def test_change_is_credited_to_the_session_that_contains_it(self):
         old = LOGIN.format(t="09:00:00", pid=1, how="publickey", user="ana", ip="192.0.2.1") + "\n"
         end = "2026-03-01T{t}+00:00 test01 sshd[{pid}]: pam_unix(sshd:session): session closed for user {user}\n"

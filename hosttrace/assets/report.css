@@ -95,6 +95,7 @@ footer { margin-top: 4rem; background: var(--paper); border-top: 1px solid var(-
   .finding summary { grid-template-columns: auto 1fr auto; } .finding .sev { justify-self: start; } .finding .at { grid-column: 1 / -1; } .finding .name { grid-column: 1 / -1; } .body { grid-template-columns: minmax(0, 1fr); padding-left: .2rem; }
   .tl thead { display: none; } .tl tr { display: grid; grid-template-columns: 1fr auto; padding: .6rem 0; border-bottom: 1px solid var(--line); } .tl td { border: 0; padding: 0; }
   .tl td:nth-child(3) { grid-column: 1 / -1; order: 3; } .tl td:nth-child(4) { grid-column: 1 / -1; order: 4; } .tl tr.gap, .tl tr.marker { padding-inline: .5rem; } .tl tr.gap td { background: none; } .tl tr.gap { background: #fdf3dc; } .tl tr.marker { background: var(--paper); }
+  .cov thead { display: none; } .cov tr { display: block; padding: .6rem 0; border-bottom: 1px solid var(--line); } .cov td { display: flex; gap: 1rem; justify-content: space-between; border: 0; padding: 0; overflow-wrap: anywhere; } .cov td[data-l]::before { content: attr(data-l); color: var(--soft); }
   .tl tr.hot { box-shadow: -.6rem 0 0 var(--sheet), -.85rem 0 0 var(--red); } .tl tr.hot td:first-child { box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

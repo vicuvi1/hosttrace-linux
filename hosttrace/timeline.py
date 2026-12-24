@@ -110,7 +110,16 @@ def condense(events: list[Event]) -> list[dict]:
     """Fold runs of the same thing (failed logins from one address, a repeating job) into one row."""
     rows: list[dict] = []
     open_runs: dict = {}
+    twins: dict = {}
     for e in events:
+        if e.kind == "sudo":  # the text log and the journal hold the same line: show it once
+            text = " ".join(e.text.split())
+            twin = twins.get(text)
+            if twin and e.source not in twin["source"].split(", ") and abs(e.ts - twin["ts"]) <= 2:
+                twin["source"] += f", {e.source}"
+                twin["findings"] = sorted(set(twin["findings"]) | set(e.findings))
+                twin["notable"] = twin["notable"] or e.notable
+                continue
         key = ("login_failed", e.ip) if e.kind == "login_failed" else ("cron", e.text) if e.kind == "cron" else ("web", e.ip, e.data["path"], e.data["status"]) if e.kind == "web" else None
         run = open_runs.get(key) if key else None
         if run and e.ts - run["until"] <= 600:
@@ -123,6 +132,8 @@ def condense(events: list[Event]) -> list[dict]:
         row = {"ts": e.ts, "until": e.ts, "count": e.data.get("count", 1) if e.kind == "login_failed" else 1, "kind": e.kind, "text": e.text, "user": e.user, "users": {e.user},
                "ip": e.ip, "source": e.source, "assumed": e.zone_assumed, "findings": sorted(e.findings), "notable": e.notable}
         rows.append(row)
+        if e.kind == "sudo":
+            twins[text] = row
         if key:
             open_runs[key] = row
     for r in rows:

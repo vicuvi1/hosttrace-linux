@@ -59,7 +59,7 @@ def analyse(suspect: Path, clean: Path | None) -> Result:
     for e in events:
         e.text = printable(e.text)
     verdict, headline = judge(findings)
-    return Result(ctx, findings, events, verdict, headline, entry_point(ctx, findings), changes(ctx, findings), actions(findings), warnings)
+    return Result(ctx, findings, events, verdict, headline, entry_point(ctx, findings), changes(ctx, findings), actions(findings, ctx.known_ips), warnings)
 
 
 def judge(findings) -> tuple[str, str]:
@@ -112,19 +112,23 @@ def changes(ctx: Context, findings) -> dict:
     return {k: [printable(x) for x in v] for k, v in {"packages": pk, "explained": expl, "other": other, "removed": removed}.items()}
 
 
-def actions(findings) -> list[tuple[str, list[str]]]:
+def actions(findings, known_ips=frozenset()) -> list[tuple[str, list[str]]]:
     alerts = [f for f in findings if f.is_alert]
     if not alerts:
         return [("Now", ["Nothing needs to be contained on this evidence.", "Read the low-severity findings and the unexplained changes once.", "Keep this archive as the next clean snapshot if you are satisfied."])]
     t = {x for f in alerts for x in f.techniques}
     rules = {f.rule for f in alerts}
     def subjects(rule): return ", ".join(dict.fromkeys(f.subject for f in alerts if f.rule == rule))
-    ips = ", ".join(dict.fromkeys(f.actor for f in alerts if f.actor))
+    actors = list(dict.fromkeys(f.actor for f in alerts if f.actor))
+    ips = ", ".join(a for a in actors if a not in known_ips)
+    familiar = ", ".join(a for a in actors if a in known_ips)  # blocking these could lock out the administrator
     first = ["Copy both archives and their SHA-256 files off the server. Do not clean up yet: deleting files destroys evidence.",
              "Take a disk snapshot, and a memory image if you can. A reboot loses running programs and memory."]
     contain = ["Cut the server off from the network at the firewall or hypervisor, and leave it switched on."]
     if ips:
         contain.append(f"Block these addresses and search the logs of your other servers for them: {ips}.")
+    if familiar:
+        contain.append(f"Do not block these yet. They were in use before the clean snapshot, so ask their owners first: {familiar}.")
     if "ACCOUNT-01" in rules:
         contain.append(f"Remove the unknown keys from {subjects('ACCOUNT-01')}. Look for the same fingerprints on other servers.")
     if t & {"T1110.001", "T1078"}:

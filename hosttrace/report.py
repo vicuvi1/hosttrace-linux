@@ -153,7 +153,7 @@ def render(r, note: str = "") -> str:
     ch = r.changes
     left = sum(len(ch[k]) for k in ("other", "explained", "packages"))
     unread = [(p, w) for w, p in s.unread]
-    cov = "".join(f'<tr><td class="mono">{h(x["source"])}</td><td>{when(x["first"], zone)}</td><td>{when(x["last"], zone)}</td><td>{x["count"]}</td><td>{x["gaps"] or "none"}</td><td>{x["zone"]}</td></tr>' for x in coverage(r.ctx, r.events))
+    cov = "".join(f'<tr><td class="mono">{h(x["source"])}</td><td data-l="First entry">{when(x["first"], zone)}</td><td data-l="Last entry">{when(x["last"], zone)}</td><td data-l="Entries">{x["count"]}</td><td data-l="Silences">{x["gaps"] or "none"}</td><td data-l="Clock">{x["zone"]}</td></tr>' for x in coverage(r.ctx, r.events))
     warn = f'<div class="warn"><b>Before you rely on this</b>{ul(r.warnings)}</div>' if r.warnings else ""
     acts = "".join(f"<div><h3>{h(t)}</h3>{ul(i)}</div>" for t, i in r.actions)
     zone_btn = "" if utc else '<button id="zone" type="button" class="js-only" aria-pressed="false">Server time</button>'
@@ -181,7 +181,7 @@ def render(r, note: str = "") -> str:
 <input id="find" type="search" class="js-only" placeholder="Search, for example an IP address" aria-label="Search the timeline"><span id="count" class="js-only" role="status"></span></div>
 {table(r, zone)}</section>
 <section><h2>What this report cannot see</h2><div class="text"><p>A compromised server can lie to the tool that examines it. This report shows what the server was willing to tell.</p>{ul(BLIND)}</div>
-<h3>What each source covers</h3><div class="scroll"><table><thead><tr><th>Source</th><th>First entry</th><th>Last entry</th><th>Entries</th><th>Silences</th><th>Clock</th></tr></thead><tbody>{cov}</tbody></table></div>
+<h3>What each source covers</h3><div class="scroll"><table class="cov"><thead><tr><th>Source</th><th>First entry</th><th>Last entry</th><th>Entries</th><th>Silences</th><th>Clock</th></tr></thead><tbody>{cov}</tbody></table></div>
 {folded("Not read, or withheld on purpose", [f"{p}: {w}" for p, w in unread])}</section></main>
 <footer><div class="wrap"><p>Evidence: <code>{h(s.path.name)}</code>, SHA-256 <code>{s.sha256}</code></p>{f"<p>Clean snapshot: <code>{h(c.path.name)}</code>, SHA-256 <code>{c.sha256}</code></p>" if c else ""}
 <p>Made by hosttrace {__version__}. This page loads nothing from the internet.</p></div></footer>

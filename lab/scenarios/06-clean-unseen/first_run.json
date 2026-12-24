@@ -1,0 +1,9 @@
+{
+  "rules": "cdd0892",
+  "scenario_written_in": "87a6a1a",
+  "run": "https://github.com/vicuvi1/hosttrace-linux/actions/runs/51592302265",
+  "verdict": "review",
+  "alerts": 4,
+  "alert_titles": ["high: First login as joao from 192.0.2.123", "high: Suspicious commands by joao", "medium: New listening port 8080/tcp", "medium: New SSH key can log in as ana"],
+  "found": [], "missed": []
+}

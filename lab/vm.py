@@ -103,12 +103,20 @@ class VmLab:
         n = self.net
         e = {"TARGET_IP": target_ip, "ADMIN_IP": n["ADMIN_IP"], "ADMIN_IP2": n["ADMIN_IP2"], "ATTACKER_IP": n["ATTACKER_IP"], "ATTACKER_IP2": n["ATTACKER_IP2"],
              "LAB_TZ": self.sc["timezone"], "LAB_WEAK_PASSWORD": self.weak, "LAB_HOME": home, "HOME": home}
-        return "env " + " ".join(f"{k}={shlex.quote(v)}" for k, v in e.items())
+        return "".join(f"export {k}={shlex.quote(v)}\n" for k, v in e.items())
+
+    def as_root(self, env: str, command: str) -> str:
+        """The settings go in through stdin. On the command line sudo would log them, and the
+        attacker's address would be in the server's own log before the attack."""
+        with tempfile.TemporaryFile() as t:
+            t.write(f"{env}exec {command} </dev/null\n".encode())
+            t.seek(0)
+            return self.ssh("sudo bash -s", data=t)
 
     def script(self, where: str, script: str, *args, target_ip=""):
         home = f"/run/hosttrace-lab/{where}" if where != "target" else "/root"
         ns = f"ip netns exec {where} " if where != "target" else ""
-        out = self.ssh(f"sudo {ns}{self.env(target_ip, home)} bash {script} {' '.join(args)}")
+        out = self.as_root(self.env(target_ip, home), f"{ns}bash {script} {' '.join(args)}")
         self.truth += [l[6:] for l in out.splitlines() if l.startswith("TRUTH\t")]
 
     # ---- the steps run.py calls ----------------------------------------------
@@ -147,7 +155,7 @@ class VmLab:
             t.seek(0)
             self.ssh("mkdir -p /tmp/debs && tar -C /tmp/debs -xf - && sudo dpkg -i /tmp/debs/*.deb && rm -rf /tmp/debs", data=t)
         self.push()
-        self.ssh(f"sudo {self.env()} bash /lab/lib/setup_vm.sh")
+        self.as_root(self.env(), "bash /lab/lib/setup_vm.sh")
         self.pull_scripts()
 
     def normal(self, phase):

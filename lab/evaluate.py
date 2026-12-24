@@ -76,6 +76,10 @@ def evaluate(name: str, out: Path) -> dict:
             leaked = {b.decode() for m in tar if m.isfile() for b in BAIT if b in tar.extractfile(m).read()}
         if leaked:
             problems.append(f"secret in {archive}: {', '.join(sorted(leaked))}")
+    ip = json.loads((here / "vars.json").read_text())["ATTACKER_IP"].encode()
+    with tarfile.open(here / "clean.tar.gz") as tar:
+        if any(ip in tar.extractfile(m).read() for m in tar if m.isfile()):
+            problems.append("the attacker's address is in the clean snapshot: the lab gave it away")
     if sc.get("held_back"):
         # Its first result is published as it was. Misses and extra alerts are the result, not a broken build.
         # Only what the first run did find (first_run.json) has to stay found.

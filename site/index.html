@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hosttrace: was this Linux server hacked?</title>
+<meta name="description" content="Read-only triage for Linux servers. See what it found on seven lab servers, and what it missed.">
+<meta property="og:title" content="hosttrace: was this Linux server hacked?"><meta property="og:description" content="Read-only triage for Linux servers. See what it found on seven lab servers, and what it missed.">
+<meta property="og:image" content="https://vicuvi1.github.io/hosttrace-linux/social-preview.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23e9f2ea' d='M0 0h16v16H0z'/%3E%3Cpath stroke='%231f4e8c' d='M1 13h14M3.500 13V9M12.500 13v-3'/%3E%3Cpath stroke='%23b3182d' stroke-width='2' d='M8 13V3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css"></head><body>
+<div class="note"><div class="wrap">Lab simulations with harmless stand-ins, not real incidents. Built with AI assistance.</div></div>
+<header class="wrap intro"><h1>Seven servers. Five were broken into.</h1>
+<p>hosttrace reads the evidence a Linux server leaves behind and answers four questions: was it hacked, how did they get in, what did they change, and what do I do now?</p>
+<div class="go"><a href="reports/01-ssh-bruteforce/report.html">Open a full report</a><a href="https://github.com/vicuvi1/hosttrace-linux">See the code on GitHub</a></div></header>
+<div class="roll"><div class="wrap"><h2>What really happened, and what the tool said</h2>
+<p class="hint">Each strip is drawn from that server's evidence. Blue marks are recorded events. Red marks belong to a finding. Every row opens its report.</p>
+{{servers}}</div></div>
+<main class="wrap">
+<section><h2>One case, start to finish</h2><ol class="steps">{{case}}</ol></section>
+<section><h2>What it got wrong</h2><p class="text">The detection rules were frozen. Then two new servers were built and run once, and the result was published as it came out. The same author wrote the rules and the servers, so this was not a blind test.</p>
+<div class="wrong under"><div><h3>crm01: {{missed_n}} of {{expected_n}} traces missed</h3>{{missed}}</div><div><h3>api01: {{false_n}} false alarms on a healthy server</h3>{{false}}</div></div>
+<p class="under"><a href="https://github.com/vicuvi1/hosttrace-linux/blob/main/docs/RESULTS.md">Why it happened, and what should change</a></p></section>
+<section><h2>How it works</h2>{{diagram}}</section>
+<section><h2>What it cannot see</h2><p class="text">A hacked server can lie to any tool that runs on it. Kernel rootkits, wiped logs and attacks that lived only in memory can all go unnoticed. "No signs found" never means "clean". <a href="https://github.com/vicuvi1/hosttrace-linux/blob/main/docs/LIMITS.md">All known limits</a></p></section>
+</main>
+<footer><div class="wrap"><p>Every number and strip on this page is made by <code>site/build.py</code> from the evidence stored in the repository.</p><p>Typeface: Atkinson Hyperlegible Next, SIL Open Font License.</p></div></footer>
+</body></html>

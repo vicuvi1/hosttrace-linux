@@ -3,13 +3,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import sys
+import textwrap
 from pathlib import Path
 
 from . import __version__, timeline
 from .analyse import Result, analyse
 from .archive import ArchiveError, Snapshot
 from .report import render
+
+
+def say(text: str, indent: int = 0) -> None:
+    """Print one line. On a terminal, wrap it between words and indent the rest."""
+    if sys.stdout.isatty() or "COLUMNS" in os.environ:
+        width = max(40, shutil.get_terminal_size().columns - 1)
+        text = textwrap.fill(text, width, subsequent_indent=" " * (indent if width > 70 else 6),
+                             break_long_words=False, break_on_hyphens=False, drop_whitespace=True)
+    print(text)
 
 
 def to_json(r: Result) -> dict:
@@ -83,10 +95,12 @@ def main(argv=None) -> int:
         return 2
     print(r.headline)
     for line in r.entry:
-        print("  Way in: " + line)
+        say("  Way in: " + line, 10)
     for w in r.warnings:
-        print("  Note: " + w)
+        say("  Note: " + w, 8)
+    if r.findings:
+        print("  ID  Severity Confidence Finding")
     for f in r.findings:
-        print(f"  {f.fid} {f.severity:<8} {f.confidence:<6} {'/'.join(f.techniques):<22} {f.title}")
+        say(f"  {f.fid} {f.severity:<8} {f.confidence:<10} {f.title}  {' '.join(f.techniques)}", 26)
     print(f"Report: {args.output / 'report.html'}")
     return 0

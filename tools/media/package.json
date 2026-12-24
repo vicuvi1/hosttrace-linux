@@ -1,0 +1,7 @@
+{
+  "name": "hosttrace-media",
+  "private": true,
+  "description": "Takes the screenshots and recordings for the README. Not needed to use hosttrace.",
+  "scripts": { "shoot": "node shoot.cjs" },
+  "dependencies": { "@xterm/xterm": "6.0.0", "playwright": "1.63.0" }
+}

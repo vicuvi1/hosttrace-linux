@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Lint shell scripts
         run: shellcheck -S warning -e SC1091,SC2034,SC2154 collector/*.sh tests/*.sh $(find lab -name '*.sh')
-      - name: Unit tests, including "lab scripts refuse to run on the host"
+      - name: Unit tests, including "the examples in the documentation print what they show"
         run: python3 -m unittest discover -s tests -v
       - name: The published reports match the stored evidence
         run: python3 reports/build.py --check

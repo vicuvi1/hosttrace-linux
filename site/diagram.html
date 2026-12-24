@@ -1,0 +1,7 @@
+<div class="flow" role="img" aria-label="The collector reads the Linux server and packs two archives, one from a healthy day and one from today. On another computer, the analyser checks the hashes, compares the archives, looks for innocent explanations and links the rest. The result is one report.">
+<div class="stage"><h3>1. Collect</h3><p class="where">on the server, one Bash script</p><p>Reads accounts, SSH keys, jobs, services, processes, connections, files and logs. It changes none of them.</p><p class="pack">Leaves out password hashes and private keys.</p></div>
+<div class="arrow"></div>
+<div class="stage"><h3>2. Two archives</h3><p class="where">each file has a SHA-256 hash</p><p class="pack"><b>Clean snapshot</b>taken on a healthy day</p><p class="pack"><b>Evidence</b>taken when something looks wrong</p></div>
+<div class="arrow"></div>
+<div class="stage"><h3>3. Analyse</h3><p class="where">on another computer, offline, Python only</p><ul><li>Check the hashes</li><li>Compare both archives</li><li>Look for an innocent explanation</li><li>Merge all logs into one timeline</li><li>Write one report</li></ul></div>
+</div>

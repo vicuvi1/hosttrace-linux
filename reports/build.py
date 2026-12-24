@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 bad = 0
 subprocess.run([sys.executable, ROOT / "lab/evaluate.py", "--out", ROOT / "evidence"], check=True)
-for case in sorted(p.parent for p in (ROOT / "evidence").glob("*/suspect.tar.gz")):
+for case in sorted(ROOT / "evidence" / p.parent.name for p in (ROOT / "reports").glob("*/README.md")):
     for name in ("report.html", "timeline.csv"):
         new, stored = case / "report" / name, ROOT / "reports" / case.name / name
         if "--check" not in sys.argv:

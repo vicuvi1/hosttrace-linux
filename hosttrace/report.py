@@ -49,19 +49,25 @@ def ul(items, cls="plain") -> str:
     return f'<ul class="{cls}">' + "".join(f"<li>{h(i)}</li>" for i in items) + "</ul>"
 
 
-def chart(r) -> str:
-    """The strip chart, zoomed to the part of the record where the findings are."""
-    alerts = [f for f in r.findings if f.is_alert and f.ts]
+def window(r) -> tuple[float, float]:
+    """The part of the record where the findings are, with a little room around it."""
     ctx = r.ctx
     hot_ids = {f.fid for f in r.alerts}
-    linked = [e.ts for e in r.events if hot_ids & set(e.findings)] + [f.ts for f in alerts]
+    linked = [e.ts for e in r.events if hot_ids & set(e.findings)] + [f.ts for f in r.alerts if f.ts]
     lo, hi = (min(linked), max(linked)) if linked else (ctx.clean_at, ctx.s.started)
     if linked and any(f.rule == "ACCESS-01" and f.ts < hi for f in r.findings):
         lo = min([lo] + [f.ts for f in r.findings if f.rule == "ACCESS-01"])
     pad = max(2.0, (hi - lo) * 0.08)
     lo, hi = lo - pad, min(hi + pad, ctx.s.started)
-    if hi - lo < 1:
-        hi = lo + 1
+    return lo, hi if hi - lo >= 1 else lo + 1
+
+
+def chart(r) -> str:
+    """The strip chart, zoomed to the part of the record where the findings are."""
+    alerts = [f for f in r.findings if f.is_alert and f.ts]
+    ctx = r.ctx
+    hot_ids = {f.fid for f in r.alerts}
+    lo, hi = window(r)
     pos = lambda t: 100 * (t - lo) / (hi - lo)  # noqa: E731
     out, rows = [], []
     for f in sorted(alerts, key=lambda f: f.ts):  # staggered so that tags never overlap
@@ -99,9 +105,9 @@ def finding(f, zone, open_=False) -> str:
     tech = "".join(f'<li>{t} {h(TECHNIQUES.get(t, ""))}</li>' for t in f.techniques)
     ev = "".join(f'<li><span class="src">{h(e.source)}{", " if e.ts else ""}{when(e.ts, zone)}</span><code>{h(e.text)}</code></li>' for e in f.evidence)
     return (f'<details class="finding" id="{f.fid}"{" open" if open_ else ""}><summary><span class="fid">{f.fid}</span><span class="sev {f.severity}">{f.severity.capitalize()}</span>'
-            f'<span class="name">{h(f.title)}</span><span class="at">{when(f.ts, zone) or "no exact time"}</span></summary><div class="body"><div><h4>Evidence</h4><ul class="ev">{ev}</ul></div>'
-            f'<div><h4>Why it stands out</h4>{ul(f.why)}<h4>Confidence</h4><p>{f.confidence.capitalize()}</p><h4>It could be innocent</h4><p>{h(f.innocent)}</p>'
-            f'<h4>Check next</h4><p>{h(f.next_check)}</p><h4>ATT&amp;CK technique</h4><ul class="plain">{tech}</ul></div></div></details>')
+            f'<span class="name">{h(f.title)}</span><span class="at">{when(f.ts, zone) or "no exact time"}</span></summary><div class="body"><div><div class="p1"><h4>Evidence</h4><ul class="ev">{ev}</ul></div>'
+            f'<div class="p3"><h4>It could be innocent</h4><p>{h(f.innocent)}</p><h4>Check next</h4><p>{h(f.next_check)}</p></div></div>'
+            f'<div><div class="p2"><h4>Why it stands out</h4>{ul(f.why)}<h4>Confidence</h4><p>{f.confidence.capitalize()}</p></div><div class="p4"><h4>ATT&amp;CK technique</h4><ul class="plain">{tech}</ul></div></div></div></details>')
 
 
 def table(r, zone) -> str:

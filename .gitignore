@@ -1,6 +1,9 @@
 out/
+hosttrace-report/
 __pycache__/
 *.pyc
 .vm-cache/
 evidence/*/report/
 evidence/results.json
+node_modules/
+package-lock.json

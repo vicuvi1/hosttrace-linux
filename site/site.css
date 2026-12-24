@@ -1,0 +1,38 @@
+/* Colours and fonts come from the report page (hosttrace/assets/report.css), so both look like one tool. */
+.intro { padding-top: clamp(1.6rem, 4vw, 3.2rem); padding-bottom: clamp(1.6rem, 4vw, 2.6rem); }
+.intro h1 { font-size: clamp(2.3rem, 6.6vw, 4.6rem); line-height: 1.02; letter-spacing: -.03em; font-weight: 750; max-width: 17ch; text-wrap: balance; }
+.intro p { font-size: clamp(1.1rem, 1.7vw, 1.3rem); line-height: 1.45; max-width: 40rem; margin-top: 1.1rem; }
+.go { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.5rem; }
+.go a { min-height: 44px; display: inline-flex; align-items: center; padding: .3rem 1.1rem; border: 2px solid var(--ink); color: var(--ink); font-weight: 600; text-decoration: none; }
+.go a:first-child { background: var(--ink); color: var(--press); } .go a:hover { box-shadow: 0 0 0 3px var(--grid); }
+
+/* seven strips on one roll of chart paper */
+.roll { background-color: var(--paper); border-block: 1px solid var(--grid); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 14px 14px; }
+.roll h2 { font-size: 1.0625rem; font-weight: 700; padding-top: 1.2rem; } .roll .hint { color: var(--soft); max-width: 46rem; padding-bottom: .8rem; }
+.server { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 15.5rem; gap: .2rem 1.8rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--soft); color: inherit; text-decoration: none; }
+.server:hover .host { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.host { font-size: 1.35rem; font-weight: 700; letter-spacing: -.01em; } .story { display: block; line-height: 1.35; }
+.strip { position: relative; height: 58px; } .strip::before { content: ""; position: absolute; inset: auto 0 6px; height: 2px; background: var(--pen); }
+.strip i { position: absolute; bottom: 7px; width: 2px; background: var(--pen); } .strip i.hot { width: 3px; background: var(--red); z-index: 1; }
+.said { line-height: 1.35; } .said b { display: block; } .said .likely { color: var(--red); } .said .review { color: var(--amber); } .said span { color: var(--soft); }
+
+/* one case */
+.steps { list-style: none; padding: 0; display: grid; gap: 1.8rem; } .steps > li { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: .5rem 2rem; }
+.steps h3 { margin: 0; } .steps p { max-width: 44rem; }
+pre { margin: .5rem 0 0; padding: .8rem 1rem; background: var(--paper); border-left: 3px solid var(--pen); font: .95rem/1.5 Mono, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wrong { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.6rem 3.5rem; } .wrong h3 { margin-top: 0; }
+
+/* diagram, also used for the picture in the README */
+.flow { display: grid; grid-template-columns: 1fr 3rem 1.12fr 3rem 1.25fr; align-items: stretch; margin: 1.2rem 0 0; }
+.stage { border: 2px solid var(--ink); background: var(--sheet); padding: 1rem 1.1rem 1.1rem; } .stage h3 { margin: 0 0 .3rem; font-size: 1.15rem; } .stage p { line-height: 1.4; }
+.stage .where { color: var(--soft); font-size: .95rem; margin-bottom: .55rem; } .stage ul { margin-top: .6rem; padding-left: 1.1rem; line-height: 1.4; } .stage li + li { margin-top: .3rem; }
+.pack { border-left: 3px solid var(--pen); background: var(--paper); padding: .45rem .7rem; margin-top: .6rem; line-height: 1.35; } .pack b { display: block; }
+.arrow { align-self: center; height: 2px; background: var(--ink); margin-inline: 6px; position: relative; } .arrow::after { content: ""; position: absolute; right: 0; top: -5px; width: 10px; height: 10px; border: solid var(--ink); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.under { margin-top: 1rem; }
+@media (max-width: 860px) {
+  .server { grid-template-columns: minmax(0, 1fr); padding: 1rem 0; } .strip { height: 50px; } .strip { margin-top: .5rem; }
+  .steps > li { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .flow { grid-template-columns: minmax(0, 1fr); } .arrow { width: 2px; height: 2.2rem; margin: 6px auto; } .arrow::after { right: -4px; top: auto; bottom: 0; transform: rotate(135deg); }
+}

@@ -1,0 +1,47 @@
+name: pages
+
+# Builds the project page from the stored evidence and publishes it.
+# It only publishes when Pages is switched on: Settings > Pages > Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 site/build.py
+      - id: pages
+        name: Is Pages switched on?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Built, but not published. Switch on Settings > Pages > Source: GitHub Actions, then run this workflow again."; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/site
+  publish:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

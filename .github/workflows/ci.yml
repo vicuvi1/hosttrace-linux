@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"   # weekly, so that changes in Ubuntu packages show up
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint shell scripts
+        run: shellcheck -S warning -e SC1091,SC2034,SC2154 collector/*.sh tests/*.sh $(find lab -name '*.sh')
+      - name: Unit tests, including "lab scripts refuse to run on the host"
+        run: python3 -m unittest discover -s tests -v
+      - name: The collector changes nothing and takes no secrets
+        run: |
+          docker build -q -t hosttrace-lab-target lab/images/target
+          for image in hosttrace-lab-target debian:12 rockylinux:9; do echo "== $image"; bash tests/readonly.sh "$image"; done
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run every container scenario
+        run: python3 lab/run.py --all --platform container --jobs 4
+      - name: Fail on a missed finding or a noisy clean server
+        run: |
+          set -o pipefail
+          python3 lab/evaluate.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-results
+          path: out/
+
+  vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow KVM and install QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils
+      - uses: actions/cache@v4
+        with:
+          path: .vm-cache/*.img
+          key: cloud-image-${{ hashFiles('lab/vm.py') }}
+      - name: Run every VM scenario
+        run: python3 lab/run.py --all --platform vm --jobs 1
+      - name: Fail on a missed finding or a noisy clean server
+        run: |
+          set -o pipefail
+          python3 lab/evaluate.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vm-results
+          path: out/

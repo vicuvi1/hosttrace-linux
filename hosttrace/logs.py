@@ -76,8 +76,9 @@ class SyslogClock:
 HEAD = re.compile(r"(\S+) ([^\s:\[]+)(?:\[(\d+)\])?: ?(.*)", re.S)
 IP = r"([0-9a-fA-F:.]+)"
 LOGIN = re.compile(rf"Accepted (\S+) for (\S+) from {IP} port \d+(?: ssh2)?(?:: (.*))?")
-FAIL = re.compile(rf"Failed (\S+) for (invalid user )?(.*?) from {IP} port \d+")
-REPEAT = re.compile(r"message repeated (\d+) times: \[ (.*?)\]")
+# Anchored at the end: a username such as "x from 1.1.1.1 port 1" must not frame another address.
+FAIL = re.compile(rf"Failed (\S+) for (invalid user )?(.*) from {IP} port \d+(?: ssh2)?\s*$")
+REPEAT = re.compile(r"message repeated (\d+) times: \[ (.*?) ?\]")
 SUDO = re.compile(r"\s*(\S+) : (?:(.*?) ; )?TTY=\S+ ; PWD=(.*?) ; USER=(\S+) ; (?:ENV=.*? ; )?COMMAND=(.*)", re.S)
 CRON = re.compile(r"\((\S+)\) CMD \((.*)\)\s*$", re.S)
 

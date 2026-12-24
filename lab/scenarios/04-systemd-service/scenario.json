@@ -1,0 +1,9 @@
+{
+  "id": "04-systemd-service",
+  "slot": 4,
+  "title": "Reused password, then a service that pretends to be part of the system",
+  "platform": "vm",
+  "hostname": "ops01",
+  "timezone": "Europe/Berlin",
+  "summary": "An attacker logs in with a password that leaked elsewhere, installs a service and a timer with a system-like name, creates a second administrator and deletes their own lines from the login log. Runs in a VM, because it needs a real systemd, journal and audit log."
+}

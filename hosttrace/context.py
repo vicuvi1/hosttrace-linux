@@ -25,7 +25,7 @@ SIGNS = [
     (r"authorized_keys", "touches the list of keys that may log in", 1),
     (r"\b(nohup|setsid|disown)\b", "keeps a program running after logout", 1),
     (r"https?://\d{1,3}(\.\d{1,3}){3}", "downloads from a bare IP address", 2),
-    (r"(systemctl\s+(stop|disable|mask)|service\s+\S+\s+stop|pkill|killall)\b.*\b(auditd|rsyslog|fail2ban|ufw|apparmor|falco|wazuh|clamav)", "stops a security or logging service", 3),
+    (r"(systemctl\s+(stop|disable|mask)|service\s+\S+\s+stop|(pkill|killall)(?!.*(-HUP|-1\b|-s\s*HUP|-USR)))\b.*\b(auditd|rsyslog|fail2ban|ufw|apparmor|falco|wazuh|clamav)", "stops a security or logging service", 3),
     (r"(cat|less|cp|strings)\s+\S*/etc/shadow\b", "reads the password hashes", 2),
     (r"\buseradd\b.*(-o\b.*-u\s*0|-u\s*0\b)", "creates a second root account", 3),
 ]
@@ -141,23 +141,31 @@ class Context:
         return [s for s in self.sessions if s.start - 1 <= ts <= s.end + 1 and (user is None or s.user == user)]
 
     def by_package(self, path: str, ts: float | None) -> str:
-        """Installed by a package? Returns the package log line, if one fits."""
+        """Installed or updated by its own package at that time? Returns the package log line."""
         if path not in self.s.owned or ts is None:
             return ""
-        near = [e for e in self.packages if e.data["action"] in ("install", "upgrade") and -5 <= ts - e.ts <= 600]
+        near = [e for e in self.packages if e.data["package"] == self.s.owned[path] and e.data["action"] in ("install", "upgrade") and -5 <= ts - e.ts <= 600]
         return near[-1].raw if near else ""
+
+    def from_known_address(self, ts: float | None, user: str) -> bool:
+        """Did this user, at this time, only have sessions from addresses seen before?"""
+        here = self.sessions_at(ts, user) if ts else []
+        return bool(here) and all(s.ip in self.known_ips for s in here)
 
     def by_admin(self, names: list[str], ts: float | None) -> Evidence | None:
         """A command that names the change, typed by someone logged in from an address
-        already used before the clean snapshot. Being logged in at the time is not enough."""
+        already used before the clean snapshot. Being logged in at the time is not enough.
+        The command that names it most exactly wins."""
         if ts is None or not self.known_ips:
             return None
-        rx = re.compile("|".join(rf"(?<![\w.-]){re.escape(n)}(?![\w-])" for n in names if n))
+        names = sorted({n for n in names if n and n.count("/") != 1}, key=len, reverse=True)  # "/etc" would match anything
+        best = None
+        rules = [(len(n), re.compile(rf"(?<![\w.-]){re.escape(n)}(?![\w-]|/\w)")) for n in names]
         for e in self.sudo + self.history:
             cmd = e.data.get("command", e.text)
-            if not (-2 <= ts - e.ts <= 120) or not rx.search(cmd):
+            if not -2 <= ts - e.ts <= 120:
                 continue
-            here = self.sessions_at(e.ts, e.user)
-            if here and all(s.ip in self.known_ips for s in here):
-                return Evidence(e.source, f"{e.user} from {here[0].ip}: {cmd}", e.ts)
-        return None
+            size = next((n for n, rx in rules if rx.search(cmd)), 0)
+            if size and self.from_known_address(e.ts, e.user) and (not best or (size, -abs(ts - e.ts)) > best[0]):
+                best = ((size, -abs(ts - e.ts)), Evidence(e.source, f"{e.user} from {self.sessions_at(e.ts, e.user)[0].ip}: {cmd}", e.ts))
+        return best[1] if best else None

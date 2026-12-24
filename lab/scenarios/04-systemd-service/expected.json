@@ -1,0 +1,7 @@
+[
+  {"id": "login", "what": "Password login from an address never seen before", "techniques": ["T1078", "T1021.004"], "contains": ["deploy", "{ATTACKER_IP}"], "truth": "login as deploy"},
+  {"id": "service", "what": "Service with a system-like name and an unpackaged program", "techniques": ["T1543.002"], "contains": ["/etc/systemd/system/systemd-netcheck.service", "/usr/local/lib/systemd-netcheck/netcheckd"]},
+  {"id": "timer", "what": "Timer that starts it again", "techniques": ["T1053.006"], "contains": ["systemd-netcheck.timer"]},
+  {"id": "account", "what": "New account with administrator rights", "techniques": ["T1136.001", "T1098"], "contains": ["sysbackup"]},
+  {"id": "log", "what": "Login deleted from the login log", "techniques": ["T1070.002"], "contains": ["{ATTACKER_IP}"]}
+]

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced first by every script that changes a machine. Two independent checks
 # must pass, otherwise nothing runs:
 #   1. the marker file that only the lab images contain

@@ -83,9 +83,11 @@ def entry_point(ctx, findings) -> list[str]:
             out.append(f"The website. A web request from {f.actor} created {f.subject} at {timeline.fmt(f.ts)} UTC ({f.fid}).")
         elif f.rule == "ACCESS-03" and SEVERITIES.index(f.severity) >= 3 and not any(g.rule == "ACCOUNT-01" and g.ts and g.ts < f.ts and any(f.actor in w for w in g.why) for g in findings):
             how = next((e for e in ctx.logins if e.ip == f.actor and e.user == f.subject), None)
-            method = {"publickey": "a key that was already allowed, so the key itself was probably stolen", "password": "the correct password, without guessing it here first"}.get(how.data["method"] if how else "", "valid credentials")
+            method = {"publickey": "a key that was already allowed. Either someone else has that key, or its owner used a new address", "password": "the correct password, without guessing it here first"}.get(how.data["method"] if how else "", "valid credentials")
             out.append(f"A valid login. {f.actor} logged in as {f.subject} at {timeline.fmt(f.ts)} UTC with {method} ({f.fid}).")
-    if not out and any(f.is_alert for f in findings):
+    if not out and judge(findings)[0] == "review":
+        out.append("Nothing here shows a break-in so far. Explain the alerts first.")
+    elif not out and any(f.is_alert for f in findings):
         out.append("The evidence does not show it. Logs may be missing, or the way in left no trace that this tool reads.")
     return out
 
@@ -102,7 +104,7 @@ def changes(ctx: Context, findings) -> dict:
         label = ("new " if ctx.is_new(path) else "changed ") + path
         if ctx.by_package(path, m.ctime):
             pk.append(label)
-        elif (a := ctx.by_admin([path, path.rsplit("/", 1)[0], path.rsplit("/", 1)[-1]], m.ctime)):
+        elif (a := ctx.by_admin([path, path.rsplit("/", 1)[0]], m.ctime)):
             expl.append(f"{label}  ({printable(a.text)})")
         else:
             other.append(label)

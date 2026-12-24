@@ -1,0 +1,12 @@
+{
+  "id": "00-clean-busy",
+  "slot": 6,
+  "title": "Control: a healthy server on a busy day",
+  "platform": "container",
+  "image": "web",
+  "hostname": "shop01",
+  "timezone": "Europe/Bucharest",
+  "control": true,
+  "max_alerts": 3,
+  "summary": "No attack succeeds here. An administrator installs packages, deploys a release, adds a colleague, a scheduled job and a sudo rule, rotates logs and works from home for a while. The internet knocks on SSH and the website, as it does everywhere."
+}

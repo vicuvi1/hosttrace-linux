@@ -3,7 +3,7 @@
 # clean snapshot, so that no scenario contains only attack traces.
 set -eu
 . /lab/lib/guard.sh 2>/dev/null || { echo "REFUSED: runs only inside the hosttrace lab" >&2; exit 97; }
-A=("$ADMIN_IP" -i /root/.ssh/id_ed25519 "ana@$TARGET_IP")
+A=("$ADMIN_IP" -i "${LAB_HOME:-/root}/.ssh/id_ed25519" "ana@$TARGET_IP")
 case "$1" in
   before)
     session "${A[@]}" <<'CMDS'

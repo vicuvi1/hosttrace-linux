@@ -1,0 +1,10 @@
+{
+  "id": "02-web-shell",
+  "slot": 2,
+  "title": "Web shell through a careless upload form",
+  "platform": "container",
+  "image": "web",
+  "hostname": "web01",
+  "timezone": "Europe/Bucharest",
+  "summary": "An attacker uploads a script through a website's avatar form, runs commands with it, fakes its file time, adds a scheduled job for the web server's account and leaves a program running."
+}

@@ -1,0 +1,8 @@
+[
+  {"id": "shell", "what": "Web shell in the upload folder", "techniques": ["T1505.003"], "contains": ["/var/www/html/uploads/avatar.php"]},
+  {"id": "upload", "what": "The upload request that brought it in", "techniques": ["T1190"], "contains": ["{ATTACKER_IP}", "POST /upload.php"], "truth": "uploaded through"},
+  {"id": "commands", "what": "Commands sent through the shell", "techniques": ["T1505.003"], "contains": ["{ATTACKER_IP}", "avatar.php?c="]},
+  {"id": "timestomp", "what": "Faked file time", "techniques": ["T1070.006"], "contains": ["/var/www/html/uploads/avatar.php"]},
+  {"id": "crontab", "what": "Scheduled job of www-data that downloads and runs a script", "techniques": ["T1053.003"], "contains": ["/var/spool/cron/crontabs/www-data", "attacker.invalid"]},
+  {"id": "program", "what": "Hidden program running as www-data", "techniques": ["T1036", "T1564.001", "T1505.003"], "contains": ["/var/tmp/.sess-gc", "www-data"]}
+]

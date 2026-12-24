@@ -147,7 +147,7 @@ def new_keys(ctx):
         if used:
             f.evidence.append(Evidence(used[0].source, used[0].raw, used[0].ts))
             f.why.append(f"It was used to log in as {used[0].user} from {used[0].ip}")
-        yield softened(ctx, f, [k.path, k.path.replace("/" + k.path.split("/")[-1], "")] if user != "root" else [k.path])
+        yield softened(ctx, f, [k.path])
 
 
 @rule("ACCOUNT-02")
@@ -209,7 +209,7 @@ def sudo_rules(ctx):
                     "Find out who wrote it. List what the account can do now: sudo -l -U <account>", ts, path)
         if any(re.search(r"NOPASSWD:\s*ALL|!authenticate", l) for l in rules):
             f.raise_to("high", None, "It gives full root rights without a password")
-        yield softened(ctx, f, [path, path.rsplit("/", 1)[-1]], path)
+        yield softened(ctx, f, [path, "visudo"], path)
 
 
 # ---- staying in ------------------------------------------------------------
@@ -234,6 +234,10 @@ def cron(ctx):
         for t in dict.fromkeys(targets):
             f.evidence.append(ctx.file_evidence(t))
             f.why.append(f"It starts {t}, which is also new")
+        owner = path.rsplit("/", 1)[-1] if "/spool/" in path else "root"
+        if not score and not targets and ctx.s.users.get(owner, {}).get("uid", "0") != "0" and not re.search(r"(nologin|false)$", ctx.s.users[owner]["shell"]):
+            f.severity = "low"
+            f.why.append("A person's own job, with nothing unusual in the command")
         if score:
             f.raise_to("high" if score >= 2 else None, "high" if score >= 3 else None, "The command " + ", ".join(reasons))
             if score >= 3 and "downloads something and runs it straight away" in reasons:
@@ -408,9 +412,10 @@ def web_shell(ctx):
         posts = [e for e in ctx.web if e.data["method"] == "POST" and 0 <= m.ctime - e.ts <= 5 and e.data["path"] != rel]
         if posts:
             f.techniques.append("T1190")
+            f.ts = posts[-1].ts
             f.actor = posts[-1].ip
             f.evidence.insert(0, Evidence(posts[-1].source, posts[-1].raw, posts[-1].ts))
-            f.raise_to("high" if direct or runs else None, "high" if direct or runs else None, f"A web request from {posts[-1].ip} arrived in the same seconds as the file")
+            f.raise_to("high" if direct or runs else None, "high" if direct or runs else None, f"A web request from {posts[-1].ip} arrived in the five seconds before the file appeared or changed")
         ok = [e for e in visits if e.data["status"] < 400 and e.ts >= m.ctime - 1]
         if ok:
             f.actor = f.actor or ok[0].ip
@@ -434,6 +439,9 @@ def odd_processes(ctx):
     for p in procs.values():
         gone = p.exe.endswith(" (deleted)")
         exe = p.exe.removesuffix(" (deleted)")
+        guessed = not exe and p.cmd.startswith("/")
+        if guessed:  # the collector may not be allowed to read the link, for example inside a container
+            exe = p.cmd.split(" ")[0]
         why, tech, sev, conf = [], [], "info", "medium"
         def up(s): return s if SEVERITIES.index(s) > SEVERITIES.index(sev) else sev
         if gone:
@@ -466,6 +474,8 @@ def odd_processes(ctx):
         if not why or (p.exe, p.cmd) in old and sev != "critical":
             continue
         ev = [Evidence("proc/processes", f"PID {p.pid}, parent {p.ppid}, user {ctx.s.user_of(p.uid)}, program {p.exe}, command {p.cmd}", p.start)]
+        if guessed:
+            ev.append(Evidence("proc/processes", "The program path could not be read. It is taken from the command line, which the program can fake"))
         if p.sha256:
             ev.append(Evidence("proc/processes", f"sha256 of the running program: {p.sha256}"))
         ev += [Evidence("net", f"{s.proto} {s.state} {s.local_ip}:{s.local_port} → {s.remote_ip}:{s.remote_port}") for s in ctx.s.sockets if s.pid == p.pid]
@@ -533,6 +543,9 @@ def commands(ctx):
         top = max(h[3] for h in hits)
         if top < 2 and len(kinds) < 2:
             continue
+        odd = [h for h in hits if not ctx.from_known_address(h[0], user)]
+        odd_kinds = {w for h in odd for w in h[4]}
+        ordinary = max((h[3] for h in odd), default=0) < 2 and len(odd_kinds) < 2
         hits.sort(key=lambda h: (h[0] is None, h[0] or 0))
         seen, ev = set(), []
         for ts, src, cmd, _, _ in hits:
@@ -543,8 +556,8 @@ def commands(ctx):
         for text, t in (("downloads", "T1105"), ("history", "T1070.003"), ("logs", "T1070.002"), ("library", "T1574.006"), ("SUID", "T1548.001"), ("security or logging", "T1562.001")):
             if any(text in k for k in kinds):
                 tech.append(t)
-        yield Finding("RUN-04", f"Suspicious commands by {user}", tech, "high" if top >= 3 else "medium", "medium",
-                      [f"One of them {k}" for k in sorted(kinds)], ev[:15],
+        yield Finding("RUN-04", f"Suspicious commands by {user}", tech, ("medium" if top >= 3 else "low") if ordinary else "high" if top >= 3 else "medium", "medium",
+                      [f"One of them {k}" for k in sorted(kinds)] + (["They were typed during logins from addresses already in use before the clean snapshot"] if ordinary else []), ev[:15],
                       "Administrators use many of the same commands. The combination and the timing matter more than any single line.",
                       f"Read the whole session of {user} around these times, not only these lines.", dated[0] if dated else None, user)
 
@@ -649,8 +662,9 @@ def faked_times(ctx):
     for path, m in ctx.s.watched.items():
         if m.type != "f" or path in ctx.s.owned or not (ctx.is_new(path) or ctx.changed(path)) or m.ctime <= ctx.clean_at or m.mtime > ctx.clean_at - 86400:
             continue
-        code = m.executable or re.search(r"/(cron|systemd|sudoers|\.ssh)|\.(php|so|sh|py|service|timer)$", path)
-        yield softened(ctx, Finding("FILE-05", f"File time of {path} may be faked", ["T1070.006"], "medium" if code else "info", "low",
+        if not (m.executable or re.search(r"/(cron|systemd|sudoers|\.ssh)|\.(php|phtml|so|sh|py|service|timer)$", path)):
+            continue  # listed under the other differences
+        yield softened(ctx, Finding("FILE-05", f"File time of {path} may be faked", ["T1070.006"], "medium", "low",
                       ["It appeared after the clean snapshot, but claims to be older than it"], [Evidence("files/watched.meta", f"{path}  modified {_t(m.mtime)}, metadata changed {_t(m.ctime)}", m.ctime)],
                       "Copying with cp -p, rsync or tar keeps the old time. That is the usual reason.", f"stat {path}. Compare the Change and Birth times with the Modify time.", m.ctime, path),
                       [path, path.rsplit("/", 1)[0], path.rsplit("/", 1)[-1]], path)
@@ -769,12 +783,14 @@ def correlate(ctx: Context, found: list[Finding]) -> None:
             continue
         s = near[0]
         guessed = any(g.rule == "ACCESS-02" and g.actor == s.ip and g.severity in ("high", "critical") for g in found)
-        up = SEVERITIES[min(SEVERITIES.index(f.severity) + 1, 3)] if f.severity != "critical" else None
-        f.raise_to(up, "high" if guessed else "medium", f"It happened while {s.user} was logged in from {s.ip}, an address never seen before the clean snapshot")
+        # A plain script or a low finding is ordinary work even from a new address. It is noted, not raised.
+        weak = f.severity == "low" or f.rule == "FILE-04"
+        up = "high" if f.severity == "medium" and not weak else None
+        f.raise_to(up, None if weak else "high" if guessed else "medium", f"It happened while {s.user} was logged in from {s.ip}, an address never seen before the clean snapshot")
         f.actor = f.actor or s.ip
         for g in found:
             if g.rule == "ACCESS-03" and g.actor == s.ip and g.subject == s.user:
-                g.raise_to("high", "high" if f.confidence == "high" else "medium", "The session made changes to the server")
+                g.raise_to("medium" if weak else "high", "high" if f.confidence == "high" and not weak else "medium", "The session made changes to the server")
                 g.why = [w for w in g.why if not w.startswith("On its own")]
                 if not any(e.text.startswith("During this session") for e in g.evidence):
                     g.evidence.append(Evidence("correlation", f"During this session: {f.title}", f.ts))

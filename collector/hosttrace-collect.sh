@@ -246,13 +246,23 @@ shadow_status() { # account state and last-change day; the hash is never printed
   awk -F: 'BEGIN{OFS="\t"} {st="password set"; if($2=="")st="EMPTY PASSWORD"; else if($2 ~ /^[!*]/)st="locked or no password"; print $1,st,$3,$5,$8}' /etc/shadow
 }
 
+# Even a query makes rpm write to its own database folder. It gets a copy in
+# the staging area instead, which is deleted before the archive is packed.
+rpm_query() {
+  local d
+  if [ ! -d "$STAGE/rpmdb" ]; then
+    for d in /usr/lib/sysimage/rpm /var/lib/rpm; do [ -d "$d" ] && [ ! -L "$d" ] && cp -r "$d" "$STAGE/rpmdb" && break; done
+  fi
+  rpm --dbpath "$STAGE/rpmdb" "$@"
+}
+
 journal() {
   journalctl --no-pager -q -o json --since "-${DAYS} days" \
     --output-fields=MESSAGE,_PID,_COMM,SYSLOG_IDENTIFIER,_SYSTEMD_UNIT,PRIORITY,_UID | tail -c 60000000 | redact_log
 }
 
 export -f redact redact_log is_secret note_unread grab homes roots walk authorized_keys ssh_dirs private_keys \
-  processes mapped_libraries hidden_processes watched watched_hashes web_scan shadow_status journal
+  processes mapped_libraries hidden_processes watched watched_hashes web_scan shadow_status rpm_query journal
 
 case "$MODE" in redact) redact; exit ;; redactlog) redact_log; exit ;; esac
 
@@ -339,16 +349,16 @@ step journal       logs/journal.json   "The systemd journal for the last \$DAYS 
 step audit         logs/audit.log      "Kernel audit records, when auditd is installed. Keystroke records are dropped because they can hold passwords." '[ -r /var/log/audit/audit.log ] && cat /var/log/audit/audit.log | grep -avE "type=(TTY|USER_TTY)" | tail -c 52428800 | redact_log || true'
 step log_files     logs/log_files.meta "Size and times of every log file, to spot emptied or missing ones." 'find /var/log -printf "$META"'
 
-step packages      packages/installed  "Installed packages and versions." 'if command -v dpkg-query >/dev/null; then dpkg-query -W -f "\${Package}\t\${Version}\n"; elif command -v rpm >/dev/null; then rpm -qa --qf "%{NAME}\t%{VERSION}-%{RELEASE}\n"; fi'
-step pkg_owned     packages/owned      "Files that belong to a package, so that anything else stands out." 'if [ -d /var/lib/dpkg/info ]; then cat /var/lib/dpkg/info/*.list | sort -u; elif command -v rpm >/dev/null; then rpm -qal | sort -u; fi'
-step pkg_verify    packages/verify     "Compares installed files with the checksums the package manager recorded. An attacker with root can change those too." 'if command -v dpkg >/dev/null; then dpkg --verify; elif command -v rpm >/dev/null; then rpm -Va --nomtime; fi || true'
+step packages      packages/installed  "Installed packages and versions." 'if command -v dpkg-query >/dev/null; then dpkg-query -W -f "\${Package}\t\${Version}\n"; elif command -v rpm >/dev/null; then rpm_query -qa --qf "%{NAME}\t%{VERSION}-%{RELEASE}\n"; fi'
+step pkg_owned     packages/owned      "Which package each file belongs to, so that anything else stands out." 'if [ -d /var/lib/dpkg/info ]; then cd /var/lib/dpkg/info && awk "{p=FILENAME; sub(/(:[a-z0-9]+)?[.]list\$/, \"\", p); print p \"\t\" \$0}" *.list; elif command -v rpm >/dev/null; then rpm_query -qa --qf "[%{=NAME}\t%{FILENAMES}\n]"; fi'
+step pkg_verify    packages/verify     "Compares installed files with the checksums the package manager recorded. An attacker with root can change those too." 'if command -v dpkg >/dev/null; then dpkg --verify; elif command -v rpm >/dev/null; then rpm_query -Va --nomtime; fi || true'
 step pkg_logs      rootfs/             "When packages were installed, upgraded or removed." 'grab redact_log 20971520 /var/log/dpkg.log* /var/log/apt/history.log* /var/log/dnf.rpm.log*'
 }
 
 if [ "$MODE" = explain ]; then
   STAGE='$STAGE'; all_steps
   printf '## Helper functions used above\n\n```bash\n'
-  declare -f redact redact_log is_secret note_unread grab homes roots walk watched watched_hashes shadow_status authorized_keys ssh_dirs private_keys processes mapped_libraries hidden_processes web_scan journal
+  declare -f redact redact_log is_secret note_unread grab homes roots walk watched watched_hashes shadow_status authorized_keys ssh_dirs private_keys processes mapped_libraries hidden_processes web_scan rpm_query journal
   printf '```\n'; exit 0
 fi
 
@@ -370,7 +380,7 @@ ZONE=$(readlink -f /etc/localtime 2>/dev/null | sed -n 's#.*/zoneinfo/##p'); [ -
 say "hosttrace-collect $VERSION on $HOST"
 [ "$(id -u)" = 0 ] || { say "warning: not running as root, so much of the evidence will be unreadable"; note_unread "whole collection" "run without root: expect missing evidence"; }
 all_steps
-rm -f "$STAGE/err"
+rm -rf -- "$STAGE/err" "$STAGE/rpmdb"
 
 {
   printf 'format=1\ncollector_version=%s\ncollector_sha256=%s\n' "$VERSION" "$(sha256sum < "$0" 2>/dev/null | cut -d' ' -f1)"

@@ -16,6 +16,6 @@ echo "export HISTTIMEFORMAT='%F %T '" > /etc/profile.d/10-history.sh
 sed -i "1i HISTTIMEFORMAT='%F %T '" /etc/bash.bashrc
 printf '#!/bin/sh\nlogger -t healthcheck "load $(cut -d" " -f1 /proc/loadavg)"\n' > /usr/local/bin/healthcheck && chmod 755 /usr/local/bin/healthcheck
 echo '* * * * * root /usr/local/bin/healthcheck' > /etc/cron.d/healthcheck
-[ -x /lab/scenario/setup.sh ] && /lab/scenario/setup.sh
+if [ -f /lab/scenario/setup.sh ]; then bash /lab/scenario/setup.sh; fi
 # Restart logging and cron so they pick up the time zone set above.
-pkill rsyslogd || true; pkill -x cron || true; sleep 0.5; rsyslogd; cron
+if [ -d /run/systemd/system ]; then systemctl restart rsyslog cron; else pkill rsyslogd || true; pkill -x cron || true; sleep 0.5; rsyslogd; cron; fi

@@ -261,14 +261,14 @@ class Snapshot:
         return self._once("keys", make)
 
     @property
-    def owned(self) -> set[str]:
-        """Files that belong to a package, with the merged /usr paths added."""
+    def owned(self) -> dict[str, str]:
+        """Packaged files and their package, with the merged /usr paths added."""
         def make():
-            out = set()
-            for p in self.data("packages/owned").splitlines():
-                out.add(p)
+            out = {}
+            for pkg, p in self.rows("packages/owned", 2):
+                out[p] = pkg
                 if re.match(r"/(bin|sbin|lib|lib64)/", p):
-                    out.add("/usr" + p)
+                    out["/usr" + p] = pkg
             return out
         return self._once("owned", make)
 

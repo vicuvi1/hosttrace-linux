@@ -1,0 +1,10 @@
+{
+  "id": "03-cron-persistence",
+  "slot": 3,
+  "title": "Stolen key, then scheduled jobs that keep root",
+  "platform": "container",
+  "image": "target",
+  "hostname": "db01",
+  "timezone": "America/New_York",
+  "summary": "An attacker logs in with a stolen key of a backup account, uses its too generous sudo rule to add scheduled jobs, gets an SUID program from one of them and switches off the command history. This server writes old-style log times, in local time without a year."
+}

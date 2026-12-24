@@ -60,7 +60,7 @@ def addresses(slot: int) -> dict:
     return {
         "corp": f"192.0.2.{n}/28", "wan": f"203.0.113.{n}/28",
         "TARGET_CORP": f"192.0.2.{n + 2}", "TARGET_WAN": f"203.0.113.{n + 2}",
-        "ADMIN_IP": f"192.0.2.{n + 10}", "ATTACKER_IP": f"203.0.113.{n + 10}", "ATTACKER_IP2": f"203.0.113.{n + 11}",
+        "ADMIN_IP": f"192.0.2.{n + 10}", "ADMIN_IP2": f"192.0.2.{n + 11}", "ATTACKER_IP": f"203.0.113.{n + 10}", "ATTACKER_IP2": f"203.0.113.{n + 11}",
     }
 
 
@@ -75,7 +75,7 @@ class ContainerLab:
 
     def env(self, target_ip):
         n = self.net
-        e = {"TARGET_IP": target_ip, "ADMIN_IP": n["ADMIN_IP"], "ATTACKER_IP": n["ATTACKER_IP"],
+        e = {"TARGET_IP": target_ip, "ADMIN_IP": n["ADMIN_IP"], "ADMIN_IP2": n["ADMIN_IP2"], "ATTACKER_IP": n["ATTACKER_IP"],
              "ATTACKER_IP2": n["ATTACKER_IP2"], "LAB_TZ": self.sc["timezone"], "LAB_WEAK_PASSWORD": WEAK_PASSWORD}
         return [x for k, v in e.items() for x in ("-e", f"{k}={v}")]
 
@@ -105,14 +105,17 @@ class ContainerLab:
         for box, kind, ip in (("admin", "corp", "ADMIN_IP"), ("attacker", "wan", "ATTACKER_IP")):
             sh([*run, "--name", f"{self.p}-{box}", "--hostname", box, "--cap-add", "NET_ADMIN",
                 "--network", f"{self.p}-{kind}", "--ip", self.net[ip], client if box == "attacker" else "hosttrace-lab-client"], stdout=subprocess.DEVNULL)
-        sh(["docker", "exec", f"{self.p}-attacker", "ip", "addr", "add", f"{self.net['ATTACKER_IP2']}/28", "dev", "eth0"])
+        for box, ip in (("attacker", "ATTACKER_IP2"), ("admin", "ADMIN_IP2")):
+            sh(["docker", "exec", f"{self.p}-{box}", "ip", "addr", "add", f"{self.net[ip]}/28", "dev", "eth0"])
         for box in ("target", "admin", "attacker"):
             sh(["docker", "exec", f"{self.p}-{box}", "mkdir", "-p", "/lab"])
             sh(["docker", "cp", "-q", LAB / "lib", f"{self.p}-{box}:/lab/lib"])
             sh(["docker", "cp", "-q", self.dir, f"{self.p}-{box}:/lab/scenario"])
-        sh(["docker", "exec", f"{self.p}-admin", "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "ana@workstation", "-f", "/root/.ssh/id_ed25519"])
-        pub = sh(["docker", "exec", f"{self.p}-admin", "cat", "/root/.ssh/id_ed25519.pub"], stdout=subprocess.PIPE).stdout
-        sh(["docker", "exec", "-i", f"{self.p}-target", "tee", "/lab/admin.pub"], input=pub, stdout=subprocess.DEVNULL)
+        # One key for the administrator, and one that a scenario may treat as stolen. Both are new in every run.
+        for box, key, comment in (("admin", "id_ed25519", "ana@workstation"), ("attacker", "stolen_key", "backup@workstation")):
+            sh(["docker", "exec", f"{self.p}-{box}", "sh", "-c", f"mkdir -p -m 700 /root/.ssh && ssh-keygen -q -t ed25519 -N '' -C {comment} -f /root/.ssh/{key}"])
+            pub = sh(["docker", "exec", f"{self.p}-{box}", "cat", f"/root/.ssh/{key}.pub"], stdout=subprocess.PIPE).stdout
+            sh(["docker", "exec", "-i", f"{self.p}-target", "tee", f"/lab/{'admin' if box == 'admin' else 'stolen'}.pub"], input=pub, stdout=subprocess.DEVNULL)
         self.execute("target", "/lab/lib/setup_common.sh")
         # The attack script must not be lying around on the server it attacks.
         sh(["docker", "exec", f"{self.p}-target", "rm", "-rf", "/lab"])

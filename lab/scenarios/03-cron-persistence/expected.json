@@ -1,0 +1,8 @@
+[
+  {"id": "stolen-key", "what": "Login with a valid key from an address never seen before", "techniques": ["T1078", "T1021.004"], "contains": ["svc-backup", "{ATTACKER_IP}"], "truth": "login as svc-backup"},
+  {"id": "cron-download", "what": "Root job that downloads and runs a script", "techniques": ["T1053.003"], "contains": ["/etc/cron.d/apt-daily-check", "attacker.invalid"]},
+  {"id": "cron-helper", "what": "Root job that starts a new script", "techniques": ["T1053.003"], "contains": ["/etc/cron.d/log-compress", "/usr/local/sbin/log-compress"]},
+  {"id": "user-crontab", "what": "Job of svc-backup that starts a hidden file at boot", "techniques": ["T1053.003"], "contains": ["/var/spool/cron/crontabs/svc-backup"]},
+  {"id": "suid", "what": "Hidden SUID program", "techniques": ["T1548.001"], "contains": ["/usr/local/bin/.sys-id"]},
+  {"id": "history", "what": "Command history switched off", "techniques": ["T1070.003"], "contains": ["/home/svc-backup/.bash_history"]}
+]

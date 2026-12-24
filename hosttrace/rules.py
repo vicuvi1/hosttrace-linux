@@ -778,10 +778,15 @@ def correlate(ctx: Context, found: list[Finding]) -> None:
             continue
         if any(w.startswith("An administrator, logged in") for w in f.why):
             continue  # already accounted for by someone we know
-        near = [s for s in unknown if s.start - 1 <= f.ts <= s.end + 2]
+        # Every session open at that moment is a candidate. Only when none was, allow for
+        # clocks that round to a second and take the closest one.
+        near = [s for s in unknown if s.start <= f.ts <= s.end]
+        if not near:
+            close = [s for s in unknown if s.start - 1 <= f.ts <= s.end + 2]
+            near = sorted(close, key=lambda s: min(abs(f.ts - s.start), abs(f.ts - s.end)))[:1]
         if not near:
             continue
-        s = near[0]
+        s = near[-1]
         guessed = any(g.rule == "ACCESS-02" and g.actor == s.ip and g.severity in ("high", "critical") for g in found)
         # A plain script or a low finding is ordinary work even from a new address. It is noted, not raised.
         weak = f.severity == "low" or f.rule == "FILE-04"
@@ -789,7 +794,7 @@ def correlate(ctx: Context, found: list[Finding]) -> None:
         f.raise_to(up, None if weak else "high" if guessed else "medium", f"It happened while {s.user} was logged in from {s.ip}, an address never seen before the clean snapshot")
         f.actor = f.actor or s.ip
         for g in found:
-            if g.rule == "ACCESS-03" and g.actor == s.ip and g.subject == s.user:
+            if g.rule == "ACCESS-03" and any(g.actor == x.ip and g.subject == x.user for x in near):
                 g.raise_to("medium" if weak else "high", "high" if f.confidence == "high" and not weak else "medium", "The session made changes to the server")
                 g.why = [w for w in g.why if not w.startswith("On its own")]
                 if not any(e.text.startswith("During this session") for e in g.evidence):

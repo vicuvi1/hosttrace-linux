@@ -165,6 +165,16 @@ class Rules(unittest.TestCase):
         r = self.result({"data/rootfs/var/log/auth.log": "", "data/rootfs/var/log/auth.log.1": line + "\n"}, {"data/rootfs/var/log/auth.log": line + "\n"})
         self.assertEqual(self.rules(r, "HIDE-01"), [])
 
+    def test_change_is_credited_to_the_session_that_contains_it(self):
+        old = LOGIN.format(t="09:00:00", pid=1, how="publickey", user="ana", ip="192.0.2.1") + "\n"
+        end = "2026-03-01T{t}+00:00 test01 sshd[{pid}]: pam_unix(sshd:session): session closed for user {user}\n"
+        now = (old + LOGIN.format(t="11:00:00", pid=2, how="password", user="ana", ip="203.0.113.1") + "\n" + end.format(t="11:00:05", pid=2, user="ana")
+               + LOGIN.format(t="11:00:06", pid=3, how="publickey", user="root", ip="203.0.113.2") + "\n" + end.format(t="11:00:20", pid=3, user="root"))
+        t = utc(2026, 3, 1, 11, 0, 7)
+        r = self.result({"data/rootfs/var/log/auth.log": now, "data/rootfs/etc/cron.d/x": "* * * * * root /bin/x\n", "data/files/watched.meta": meta("/etc/cron.d/x", mtime=t, ctime=t)},
+                        {"data/rootfs/var/log/auth.log": old})
+        self.assertEqual({f.actor: f.severity for f in self.rules(r, "ACCESS-03")}, {"203.0.113.1": "low", "203.0.113.2": "high"})
+
     def test_admin_explanation_needs_the_exact_name_and_a_known_address(self):
         old = LOGIN.format(t="09:00:00", pid=1, how="publickey", user="ana", ip="192.0.2.1") + "\n"
         t = utc(2026, 3, 1, 11, 0, 5)

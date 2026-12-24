@@ -2,3 +2,5 @@ out/
 __pycache__/
 *.pyc
 .vm-cache/
+evidence/*/report/
+evidence/results.json

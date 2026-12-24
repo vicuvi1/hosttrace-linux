@@ -1,0 +1,5 @@
+2026-12-24T13:08:13Z	password guessing starts from 203.0.113.26
+2026-12-24T13:08:29Z	correct password for deploy found from 203.0.113.26
+2026-12-24T13:08:31Z	attacker key added for deploy and root
+2026-12-24T13:08:33Z	return visit as root with the key from 203.0.113.27
+2026-12-24T13:08:36Z	stand-in program (a renamed sleep) left running, its file deleted

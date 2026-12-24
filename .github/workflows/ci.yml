@@ -24,6 +24,8 @@ jobs:
         run: shellcheck -S warning -e SC1091,SC2034,SC2154 collector/*.sh tests/*.sh $(find lab -name '*.sh')
       - name: Unit tests, including "lab scripts refuse to run on the host"
         run: python3 -m unittest discover -s tests -v
+      - name: The published reports match the stored evidence
+        run: python3 reports/build.py --check
       - name: The collector changes nothing and takes no secrets
         run: |
           docker build -q -t hosttrace-lab-target lab/images/target

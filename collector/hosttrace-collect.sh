@@ -174,27 +174,33 @@ private_keys() { # names only: which files hold a private key, never the key
   done
 }
 
-processes() {
-  local hz bt p pid stat rest comm exe cwd cmd ld sha uid
-  local -a s
+processes() { # shell built-ins where possible: a busy server has thousands of processes
+  local hz bt p pid stat rest comm exe cwd cmd ld sha uid k v
+  local -a s args env
+  local risky='pass|pwd|token|secret|key|://|-p|-u|earer|AKIA|chpasswd|[$][0-9a-z]+[$]'
   hz=$(getconf CLK_TCK); bt=$(awk '$1=="btime"{print $2}' /proc/stat)
-  clean() { tr '\0\n\t' '   ' | sed 's/ *$//'; }
+  shopt -s nocasematch
   for p in /proc/[0-9]*; do
-    pid=${p#/proc/}
-    stat=$(cat "$p/stat" 2>/dev/null) || continue
+    pid=${p#/proc/}; stat=""; uid=""; exe=""; cwd=""; cmd=""; ld=""; sha=""; args=(); env=()
+    IFS= read -r -d '' stat 2>/dev/null < "$p/stat"
     [ -n "$stat" ] || continue
     comm=${stat#*(}; comm=${comm%)*}; rest=${stat##*) }
     read -ra s <<< "$rest"
-    uid=$(awk '$1=="Uid:"{print $2}' "$p/status" 2>/dev/null)
-    exe=$(readlink "$p/exe" 2>/dev/null | clean); cwd=$(readlink "$p/cwd" 2>/dev/null | clean)
-    cmd=$(clean < "$p/cmdline" 2>/dev/null | redact)
-    # Only loader variables are read out of the environment, nothing else.
-    ld=$(tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -aE '^LD_(PRELOAD|LIBRARY_PATH|AUDIT)=' | tr '\n\t' '  ')
-    sha=""
-    case "$exe" in *' (deleted)'|/memfd:*|/tmp/*|/var/tmp/*|/dev/shm/*) sha=$(sha256sum < "$p/exe" 2>/dev/null | cut -d' ' -f1) ;; esac
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pid" "${s[1]}" "$uid" \
-      "$((bt + ${s[19]} / hz))" "$(printf '%s' "$comm" | clean)" "$exe" "$cwd" "$cmd" "$ld" "$sha"
-  done
+    while read -r k v _; do [ "$k" = Uid: ] && { uid=$v; break; }; done 2>/dev/null < "$p/status"
+    mapfile -d '' -t args 2>/dev/null < "$p/cmdline"
+    if [ "$pid" != 2 ] && [ "${s[1]}" != 2 ]; then # kernel threads have none of this
+      exe=$(readlink "$p/exe"); cwd=$(readlink "$p/cwd")
+      cmd="${args[*]}"
+      [[ $cmd =~ $risky ]] && cmd=$(printf '%s' "$cmd" | redact)
+      if [ -r "$p/environ" ]; then # only loader variables are kept, nothing else
+        mapfile -d '' -t env < "$p/environ"
+        for v in "${env[@]}"; do case "$v" in LD_PRELOAD=*|LD_LIBRARY_PATH=*|LD_AUDIT=*) ld+="$v " ;; esac; done
+      else note_unread "$p/environ" "permission denied"; fi
+      case "$exe" in *' (deleted)'|/memfd:*|/tmp/*|/var/tmp/*|/dev/shm/*) sha=$(sha256sum 2>/dev/null < "$p/exe" | cut -d' ' -f1) ;; esac
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pid" "${s[1]}" "$uid" "$((bt + ${s[19]} / hz))" \
+      "${comm//[$'\t\n']/ }" "${exe//[$'\t\n']/ }" "${cwd//[$'\t\n']/ }" "${cmd//[$'\t\n']/ }" "${ld//[$'\t\n']/ }" "$sha"
+  done 2>/dev/null
 }
 
 mapped_libraries() { # shared objects mapped from unusual places, per process
@@ -383,7 +389,7 @@ all_steps
 rm -rf -- "$STAGE/err" "$STAGE/rpmdb"
 
 {
-  printf 'format=1\ncollector_version=%s\ncollector_sha256=%s\n' "$VERSION" "$(sha256sum < "$0" 2>/dev/null | cut -d' ' -f1)"
+  printf 'format=1\ncollector_version=%s\ncollector_sha256=%s\n' "$VERSION" "$([ -f "$0" ] && sha256sum < "$0" | cut -d' ' -f1)"
   printf 'hostname=%s\nstarted_utc=%s\nfinished_utc=%s\n' "$HOST" "$START" "$(now)"
   printf 'timezone=%s\nutc_offset=%s\nuid=%s\ncollector_pid=%s\n' "${ZONE:-unknown}" "$(TZ=${ZONE:-UTC} date +%z)" "$(id -u)" "$$"
   printf 'boot_time=%s\nrecent_days=%s\n' "$(awk '$1=="btime"{print $2}' /proc/stat)" "$DAYS"

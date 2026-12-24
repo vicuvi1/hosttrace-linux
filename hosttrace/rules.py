@@ -416,11 +416,13 @@ def web_shell(ctx):
             f.actor = posts[-1].ip
             f.evidence.insert(0, Evidence(posts[-1].source, posts[-1].raw, posts[-1].ts))
             f.raise_to("high" if direct or runs else None, "high" if direct or runs else None, f"A web request from {posts[-1].ip} arrived in the five seconds before the file appeared or changed")
-        ok = [e for e in visits if e.data["status"] < 400 and e.ts >= m.ctime - 1]
+        # Not counted from the file's own time, because "touch" changes that.
+        since = ctx.clean_at if ctx.is_new(path) else m.ctime - 1
+        ok = [e for e in visits if e.data["status"] < 400 and e.ts >= since]
         if ok:
             f.actor = f.actor or ok[0].ip
             f.evidence += [Evidence(e.source, e.raw, e.ts) for e in ok[:6]]
-            f.why.append(f"It was opened {len(ok)} time(s) after it appeared, by {', '.join(sorted({e.ip for e in ok}))}")
+            f.why.append(f"It was opened {len(ok)} time(s) since the clean snapshot, by {', '.join(sorted({e.ip for e in ok}))}")
             if any(e.data["query"] or e.data["method"] == "POST" for e in ok) and (direct or runs):
                 f.raise_to("critical", "high", "Those requests carried input for it")
         yield softened(ctx, f, [path, path.rsplit("/", 1)[0], path.rsplit("/", 1)[-1]], path)
@@ -619,7 +621,8 @@ def login_config(ctx):
         ts = ctx.when(path)
         f = Finding("FILE-03", f"Login rules changed in {path}", ["T1556.003"], "medium", "medium", ["These rules decide whether a password is accepted"], lines(path, code, ts),
                     "Two-factor and directory logins are set up in these files.", "Compare with the package's version: dpkg --verify libpam-runtime openssh-server", ts, path)
-        if any(re.search(r"pam_(permit|exec|script)", l) for l in code):
+        # "auth required pam_permit.so" is the normal last line on Debian. Only "sufficient" opens the door.
+        if any(re.search(r"auth\s+(sufficient|\[success=done).*pam_permit|pam_(exec|script|python)", l) for l in code):
             f.raise_to("high", "high", "A new rule accepts anyone or runs a program at login")
         yield softened(ctx, f, [path], path)
     risky = r"^\s*(PermitRootLogin\s+yes|PasswordAuthentication\s+yes|PermitEmptyPasswords\s+yes|AuthorizedKeys(File|Command)|GatewayPorts\s+yes|PermitUserEnvironment\s+yes|LogLevel\s+QUIET|UsePAM\s+no|TrustedUserCAKeys)"
@@ -749,6 +752,7 @@ def defences_down(ctx):
 
 # ---- putting it together -------------------------------------------------------
 
+COMPARED = ("ACCOUNT-01", "ACCOUNT-03", "PERSIST-01", "PERSIST-02", "PERSIST-03", "FILE-03", "FILE-04")
 CHANGES = ("ACCOUNT", "PERSIST", "FILE", "RUN-04", "RUN-01", "HIDE")
 
 
@@ -756,6 +760,11 @@ def run_rules(ctx: Context) -> list[Finding]:
     found: list[Finding] = []
     for rid, fn in RULES:
         found += [f for f in (fn(ctx) or [])]
+    if not ctx.c:
+        for f in found:  # "changed recently" with nothing to compare with is a hint, not evidence
+            if f.rule in COMPARED:
+                f.confidence = "low"
+                f.why.append("Without a clean snapshot nobody can say whether this is new")
     correlate(ctx, found)
     # A login after guessing already says that the address is new.
     guessed = {(f.actor, f.subject) for f in found if f.rule == "ACCESS-02"}
